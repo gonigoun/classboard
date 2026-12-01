@@ -280,13 +280,15 @@ function taskPi() {
   if ((ph.kind === 'morning' || ph.kind === 'soon') && isSpecial(table()[ph.next])) return ph.next;
   return null;
 }
-/** 점심시간(지금 시간대로 볼 때): 오늘 과제 중 고른 교시를 함께 보여 줌 */
+/** 점심시간·쉬는 시간(지금 시간대로 볼 때): 오늘 과제 중 고른 교시를 함께 보여 줌 (처음엔 빈 채로) */
 function lunchNow() {
   const ph = S.phase;
-  if (ph.kind === 'break') return !!ph.lunch; // 시간표에 점심시간 칸이 없을 때: 긴 쉬는 시간을 점심으로
+  if (ph.kind === 'break') return true; // 쉬는 시간 (시간표에 점심시간 칸이 없으면 긴 쉬는 시간이 점심)
   return ph.kind === 'class' && !ph.pinned && isLunch(table()[ph.cur]);
 }
-const lunchKey = () => 'cb:lunchSel:' + S.dateKey;
+const shortBreak = () => S.phase.kind === 'break' && !S.phase.lunch;
+// 고른 교시는 그날·그 쉬는 시간마다 따로 기억 (쉬는 시간마다 빈 채로 시작)
+const lunchKey = () => 'cb:lunchSel:' + S.dateKey + (shortBreak() ? ':b' + S.phase.next : '');
 function lunchSel() {
   try { const v = JSON.parse(localStorage.getItem(lunchKey())); if (Array.isArray(v)) return v; } catch (e) { /* 저장 막힘 */ }
   return []; // 처음에는 아무것도 고르지 않음 (선생님이 그날 다시 볼 교시를 직접 고름)
@@ -347,6 +349,50 @@ function flip(before) {
 }
 const phoneDot = (k) => (S.seats[String(k + 1)] ? ' ph' : '');
 let lastDoneAll = false;
+/* 판서 크게 보기: 과제 현황을 떠 있는 창으로 (제목 줄을 끌어 옮기고, 오른쪽 아래 모서리로 크기 조절) */
+const FLOAT_KEY = 'cb:wbTasksBox';
+function floatBox() {
+  let b = null; try { b = JSON.parse(localStorage.getItem(FLOAT_KEY)); } catch (e) { /* 저장 막힘 */ }
+  const w = Math.min((b && b.w) || 720, innerWidth - 16), h = (b && b.h) || Math.round(innerHeight * 0.55);
+  const x = b && b.x != null ? b.x : innerWidth - w - 24, y = b && b.y != null ? b.y : innerHeight - h - 24;
+  return { x, y, w, h, saved: !!(b && b.y != null) };
+}
+/** 판서 도구 막대를 가리지 않도록 창 맨 위로 올릴 수 있는 한계 */
+function floatTop() { const b = document.querySelector('.wb-wrap.full .wb-bar'); return b ? Math.round(b.getBoundingClientRect().bottom) + 8 : 8; }
+function saveFloat(part) { try { const { saved, ...b } = floatBox(); localStorage.setItem(FLOAT_KEY, JSON.stringify({ ...b, ...part })); } catch (e) { /* 저장 막힘 */ } }
+function placeFloat(el, closed) {
+  const b = floatBox(), w = Math.max(320, Math.min(b.w, innerWidth - 16));
+  el.style.width = w + 'px'; el.style.height = closed ? '' : Math.max(160, Math.min(b.h, innerHeight - 16)) + 'px';
+  el.style.left = Math.max(8, Math.min(b.x, innerWidth - w - 8)) + 'px';
+  const y = closed && !b.saved ? innerHeight - 78 : b.y; // 처음 접힌 창은 오른쪽 아래 구석에
+  el.style.top = Math.max(floatTop(), Math.min(y, innerHeight - (closed ? 70 : 160))) + 'px';
+  if (!el._ro && window.ResizeObserver) { // 모서리로 크기를 바꾸면 기억
+    el._ro = new ResizeObserver(() => {
+      if (!el.classList.contains('wbbar') || el.classList.contains('closed') || el._placing) return;
+      clearTimeout(el._rt); el._rt = setTimeout(() => saveFloat({ w: el.offsetWidth, h: el.offsetHeight }), 300);
+    });
+    el._ro.observe(el);
+  }
+  el._placing = true; requestAnimationFrame(() => { el._placing = false; });
+}
+function dragFloat(el, head) {
+  head.onpointerdown = (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, top = floatTop(); let moved = false;
+    const mv = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      moved = true;
+      el.style.left = Math.max(8, Math.min(r.left + dx, innerWidth - r.width - 8)) + 'px';
+      el.style.top = Math.max(top, Math.min(r.top + dy, innerHeight - 60)) + 'px';
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+      if (moved) { el._dragged = true; saveFloat({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) }); setTimeout(() => { el._dragged = false; }, 0); }
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+}
 /** 점심시간에 볼 교시 고르기 (누를 때마다 넣고 빼기) */
 function lunchPicker() {
   const T = table(), sel = lunchSel(), names = roster();
@@ -360,7 +406,7 @@ function lunchPicker() {
 function drawTasks(animate) {
   const el = $('#tasks');
   $$('.w[data-w=tasks]').forEach((b) => b.classList.toggle('on', S.cfg.showTasks));
-  document.body.classList.remove('wb-tasks'); el.classList.remove('wbbar');
+  document.body.classList.remove('wb-tasks'); el.classList.remove('wbbar'); el.style.left = el.style.top = el.style.width = el.style.height = '';
   if (!tasksVisible()) {
     if (S.tasksFull) setTasksFull(false);
     // 과제 현황을 꺼 두었는데 지금 과제가 있으면, 얇은 줄로 알려 주고 바로 켤 수 있게
@@ -380,13 +426,14 @@ function drawTasks(animate) {
   const useGrid = periods.some(([p]) => isPick(p));
   const doneAll = (k) => periods.length > 0 && periods.every(([p, pi]) => isDone(p, markOf(k), pi)); // 고른 교시가 없으면 완료로 세지 않음
   const done = names.filter((n, k) => n && doneAll(k)).length, total = names.filter((n) => n).length; // 명단 빈 번호는 빼고 셈
-  const title = lunch ? '점심시간 · 오늘 과제' : ph.kind === 'end' ? '오늘 과제' : `${T[tpi].name} 과제${isPick(T[tpi]) ? ` · 골라서 ${needOf(T[tpi])}개` : ''}`;
+  const title = lunch ? `${shortBreak() ? '쉬는 시간' : '점심시간'} · 오늘 과제` : ph.kind === 'end' ? '오늘 과제' : `${T[tpi].name} 과제${isPick(T[tpi]) ? ` · 골라서 ${needOf(T[tpi])}개` : ''}`;
   const before = animate && !useGrid ? rects() : null;
   const bar = wbBar(), closed = bar ? !S.wbTasksOpen : S.cfg.tasksClosed && !S.tasksFull;
   document.body.classList.toggle('wb-tasks', bar);
   el.classList.toggle('closed', closed);
   el.classList.toggle('full', S.tasksFull);
   el.classList.toggle('wbbar', bar);
+  if (bar) placeFloat(el, closed); else el.style.left = el.style.top = el.style.width = el.style.height = '';
   let body;
   if (!periods.length) {
     body = `<div class="lsel-empty">위 <b>볼 과제 고르기</b>에서 다시 볼 교시를 눌러 주세요</div>`;
@@ -424,10 +471,12 @@ function drawTasks(animate) {
       setLunchSel(cur.includes(pi) ? cur.filter((x) => x !== pi) : [...cur, pi].sort((a, b2) => a - b2)); drawTasks();
     };
   });
+  if (bar) dragFloat(el, el.querySelector('[data-a=th]'));
   el.querySelector('[data-a=th]').onclick = (e) => {
     if (e.target.closest('button') || S.tasksFull) return;
+    if (el._dragged) { el._dragged = false; return; } // 옮기기만 했으면 접기·펼치기 안 함
     let c;
-    if (wbBar()) { S.wbTasksOpen = !S.wbTasksOpen; c = !S.wbTasksOpen; } // 판서 아래 바는 잠깐만 펼침 (설정에 저장 안 함)
+    if (wbBar()) { S.wbTasksOpen = !S.wbTasksOpen; c = !S.wbTasksOpen; placeFloat(el, c); } // 판서 위 떠 있는 창: 잠깐만 펼침 (설정에 저장 안 함)
     else { S.cfg.tasksClosed = !S.cfg.tasksClosed; c = S.cfg.tasksClosed; saveCfg(); }
     el.classList.toggle('closed', c);
     el.querySelector('.prog').style.display = c ? '' : 'none';
