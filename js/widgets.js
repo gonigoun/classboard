@@ -164,11 +164,11 @@ export function openPick() {
       if (!pool.length) { toast('모두 뽑혔어요. 다시 시작을 눌러 주세요'); return; }
       const pn = q('pn'); pn.classList.remove('hit'); spinning = true;
       const target = pool[Math.floor(Math.random() * pool.length)];
-      // 1.4초 안에 결과: 처음엔 빠르게, 끝으로 갈수록 천천히 (예전에는 약 3.3초)
-      const TOTAL = 1400, t0 = performance.now(); let steps = 0;
+      // 1초 만에 결과: 처음엔 빠르게, 끝으로 갈수록 천천히 (예전에는 약 3.2초)
+      const TOTAL = 1000, t0 = performance.now(); let steps = 0;
       const spin = () => {
         pn.textContent = n[pool[steps % pool.length]]; fx('tick', steps); steps++;
-        const el = performance.now() - t0, delay = 35 + 230 * (el / TOTAL) ** 2;
+        const el = performance.now() - t0, delay = 30 + 170 * (el / TOTAL) ** 2;
         if (el + delay < TOTAL) setTimeout(spin, delay);
         else setTimeout(() => { pn.textContent = `${target + 1}번 ${n[target]}`; pn.classList.add('hit'); out.add(target); upd(); confetti(); fx('win'); spinning = false; }, Math.max(0, TOTAL - el));
       };
