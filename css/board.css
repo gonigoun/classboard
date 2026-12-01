@@ -1058,3 +1058,8 @@ body.wb-tasks .wb-wrap.full{bottom:50px}
 .qc-gn[hidden]{display:none}
 .qc-gn select{font:inherit;font-size:15px;padding:5px 8px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 .win.qc.qc-g .qc-tag{font-size:1.15em;padding:.35em .85em}
+
+/* 판서 글자 정렬 버튼 */
+.wb-bar .aln{display:inline-flex;gap:2px;background:#F2F5FA;border-radius:12px;padding:3px;flex:none}
+.wb-bar .aln .tb.al{min-width:0;padding:6px 8px;border:none;background:transparent;color:var(--muted)}
+.wb-bar .aln .tb.al.sel{background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(20,30,60,.12)}

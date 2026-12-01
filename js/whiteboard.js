@@ -7,7 +7,7 @@ import { ic, toast } from './ui.js';
 const PEN = ['#3F1D0B', '#1B4965', '#2B7A78', '#4D96FF', '#FF6B6B', '#FFD93D'];
 const PASTEL = ['#FFF176', '#FFCCBC', '#C8E6C9', '#B3E5FC', '#E1BEE7', '#F8BBD0'];
 // 음영: 색을 고르고 글자 위를 끌면 바로 네온색 바탕
-const NEON = [['#F4FF2E', '네온 노랑'], ['#3DFF8B', '네온 초록'], ['#FF4FD8', '네온 분홍'], ['#36E7FF', '네온 하늘'], ['#FF9F1C', '네온 주황']];
+const NEON = [['#F4FF2E', '네온 노랑'], ['#3DFF8B', '네온 초록'], ['#FF4FD8', '네온 분홍'], ['#36E7FF', '네온 하늘'], ['#FF9F1C', '네온 주황'], ['#B26BFF', '네온 보라']];
 // 판서 글씨체 (손글씨 느낌). [이름표, 글꼴, 보이는 이름]
 const FONTS = [
   ['kyobo', "'KyoboHandwriting2025lyb', 'Noto Sans KR', sans-serif", '교보 손글씨 이유빈'],
@@ -71,7 +71,7 @@ function cleanHTML(html, keepMark) {
   return walk(t.content, {});
 }
 const LW = 1400; // 기준 가로 칸 수 (교실 TV 판서 폭쯤: 글자 크기 140이 TV에서 대략 140px)
-const WB = { tool: 'text', pen: { c: PEN[0], w: 4 }, hl: { c: PASTEL[0], w: 28 }, shade: { c: NEON[0][0] }, erase: { w: 40 }, txt: { size: 110, bold: false, c: PEN[0], f: lsGet('wbFont3') || DEF_FONT }, range: null, rangeEd: null, marked: null, strokes: [], hist: [], sel: null, scale: 1, tvAr: 0 };
+const WB = { tool: 'text', pen: { c: PEN[0], w: 4 }, hl: { c: PASTEL[0], w: 28 }, shade: { c: NEON[0][0] }, erase: { w: 40 }, txt: { size: 110, bold: false, c: PEN[0], f: lsGet('wbFont3') || DEF_FONT, a: 'left' }, range: null, rangeEd: null, marked: null, strokes: [], hist: [], sel: null, scale: 1, tvAr: 0 };
 const TXT_SIZES = [24, 32, 48, 64, 80, 100, 110, 140, 180, 240];
 let wbEl = null, wbWidgets = [], sync = null, pendingRemote = null;
 const fullCbs = [];
@@ -318,7 +318,7 @@ function buildWB() {
   }
   WB.addImage = addImage;
   function addText(x, y, data) {
-    const t = data ? { size: data.size, bold: data.bold, c: data.c, f: data.f || 'basic' } : { ...WB.txt };
+    const t = data ? { size: data.size, bold: data.bold, c: data.c, f: data.f || 'basic', a: data.a || 'left' } : { ...WB.txt };
     const o = makeObj('txt', x, data ? y : y - t.size * 0.6, data && data.id); o._t = t;
     const ed = document.createElement('div'); ed.contentEditable = 'true';
     // 맞춤법·띄어쓰기 빨간 밑줄과 자동 고침은 판서에서 끔 (화면이 지저분해 보여서)
@@ -350,12 +350,20 @@ function buildWB() {
     const ed = o.querySelector('[contenteditable]'), text = ed.innerText.replace(/\n$/, '');
     if (!text.trim()) return;
     const html = /<(span|div|br|p)\b/i.test(ed.innerHTML) ? cleanHTML(ed.innerHTML) : '';
-    sync.put({ id: o._id, k: 't', x: Math.round(o._g.x), y: Math.round(o._g.y), size: o._t.size, bold: !!o._t.bold, c: o._t.c, f: o._t.f || DEF_FONT, text, html, at: o._at || (o._at = Date.now()) });
+    sync.put({ id: o._id, k: 't', x: Math.round(o._g.x), y: Math.round(o._g.y), size: o._t.size, bold: !!o._t.bold, c: o._t.c, f: o._t.f || DEF_FONT, a: o._t.a || 'left', text, html, at: o._at || (o._at = Date.now()) });
   }
   function applyTxt(o) {
     const ed = o.querySelector('[contenteditable]'), t = o._t;
     ed.style.setProperty('--fs', t.size * WB.scale + 'px'); ed.style.fontSize = 'var(--fs)';
-    ed.style.fontFamily = fontOf(t.f); ed.style.fontWeight = t.bold ? 900 : 500; ed.style.color = t.c;
+    ed.style.fontFamily = fontOf(t.f); ed.style.fontWeight = t.bold ? 900 : 500; ed.style.color = t.c; ed.style.textAlign = t.a || 'left';
+  }
+  const AL = [['left', '왼쪽 정렬', [16, 10, 16, 12]], ['center', '가운데 정렬', [16, 10, 16, 10]], ['right', '오른쪽 정렬', [16, 10, 16, 12]]];
+  function alignBtns() {
+    // 작은 줄 네 개로 그린 정렬 아이콘
+    return `<span class="aln">${AL.map(([k, n, ws]) => `<button class="tb al ${(WB.txt.a || 'left') === k ? 'sel' : ''}" data-al="${k}" title="${n}"><svg viewBox="0 0 20 18" width="20" height="18">${ws.map((w, i) => {
+      const x = k === 'left' ? 2 : k === 'right' ? 18 - w : (20 - w) / 2;
+      return `<rect x="${x}" y="${2 + i * 4}" width="${w}" height="2" rx="1" fill="currentColor"/>`;
+    }).join('')}</svg></button>`).join('')}</span>`;
   }
   function applySel(tag) { if (WB.sel && WB.sel.classList.contains('txt')) { snap(WB.sel, tag || 'box'); WB.sel._t = { ...WB.txt }; applyTxt(WB.sel); sendTxt(WB.sel); } }
 
@@ -458,7 +466,7 @@ function buildWB() {
       o._synced = true;
       const ed = o.querySelector('[contenteditable]');
       if (document.activeElement === ed || pendingIds.has(d.id)) return; // 내가 쓰는 중이면 그대로
-      o._g.x = d.x; o._g.y = d.y; o._t = { size: d.size, bold: d.bold, c: d.c, f: d.f || 'basic' };
+      o._g.x = d.x; o._g.y = d.y; o._t = { size: d.size, bold: d.bold, c: d.c, f: d.f || 'basic', a: d.a || 'left' };
       if (d.html) { const h = cleanHTML(d.html); if (cleanHTML(ed.innerHTML) !== h) ed.innerHTML = h; }
       else if (ed.innerText.replace(/\n$/, '') !== d.text || /<(span|div|br)\b/i.test(ed.innerHTML)) ed.textContent = d.text;
       place(o);
@@ -483,7 +491,7 @@ function buildWB() {
       + `<button class="tb ${WB.shade.c ? '' : 'sel'}" data-r="unshade" title="끌어서 음영 지우기">${ic('eraser')}<span>음영 지우기</span></button><span class="hint shade-hint">${WB.shade.c ? '색을 고르고 글자 위를 끌면 바로 칠해져요' : '음영 위를 끌면 지워져요'}</span>`;
     else if (t === 'erase') h = sz([20, 40, 80], WB.erase.w, '#C5CCDA');
     else if (t === 'text') h = `<label class="txsz" title="글자 크기: 글자를 끌어서 고르면 고른 글자만, 안 고르면 상자 전체가 바뀌어요"><input type="number" data-r="txSize" min="10" max="400" step="1" list="wbTxSizes" value="${WB.txt.size}"><datalist id="wbTxSizes">${TXT_SIZES.map((s) => `<option value="${s}">`).join('')}</datalist><span class="txscope">상자 전체</span></label>
-        <button class="tb ${WB.txt.bold ? 'sel' : ''}" data-r="txBold" style="font-weight:900">굵게</button>` + sw(PEN, WB.txt.c) + `<select data-r="txFont" title="글씨체" style="font-family:${fontOf(WB.txt.f).replace(/"/g, '')}">${FONTS.map(([k, f, n]) => `<option value="${k}" ${k === WB.txt.f ? 'selected' : ''} style="font-family:${f.replace(/"/g, '')}">${n}</option>`).join('')}</select>`;
+        <button class="tb ${WB.txt.bold ? 'sel' : ''}" data-r="txBold" style="font-weight:900">굵게</button>` + alignBtns() + sw(PEN, WB.txt.c) + `<select data-r="txFont" title="글씨체" style="font-family:${fontOf(WB.txt.f).replace(/"/g, '')}">${FONTS.map(([k, f, n]) => `<option value="${k}" ${k === WB.txt.f ? 'selected' : ''} style="font-family:${f.replace(/"/g, '')}">${n}</option>`).join('')}</select>`;
     else h = '<span class="hint">그림·글자를 끌어 옮기고, 모서리 네모를 끌어 크기를 바꿔요</span>';
     box.innerHTML = h;
     box.querySelectorAll('[data-c]').forEach((s) => {
@@ -514,6 +522,8 @@ function buildWB() {
       if (WB.sel && hasRange() && WB.sel.contains(WB.rangeEd)) { const rs = rangeStyle(); styleRange({ b: rs && rs.bold ? 0 : 1 }); return; }
       WB.txt.bold = !WB.txt.bold; applySel(); renderOpts();
     };
+    // 정렬: 글상자 전체 줄을 왼쪽·가운데·오른쪽으로 (누를 때마다 따로 되돌릴 수 있게)
+    box.querySelectorAll('[data-al]').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); WB.txt.a = b.dataset.al; applySel('al' + Date.now()); renderOpts(); }; });
     const tf = box.querySelector('[data-r="txFont"]');
     if (tf) tf.onchange = () => { WB.txt.f = tf.value; lsSet('wbFont3', tf.value); if (WB.sel && WB.sel._t) { snap(WB.sel); WB.sel._t.f = tf.value; applyTxt(WB.sel); sendTxt(WB.sel); } renderOpts(); };
     showSize();
@@ -532,7 +542,7 @@ function buildWB() {
   q('bell').onclick = (e) => { e.stopPropagation(); if (bellFn) bellFn(); else ringWbBell(); };
   area.addEventListener('dragover', (e) => e.preventDefault());
   area.addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/')); if (f) addImage(URL.createObjectURL(f)); });
-  WB.del = () => { if (WB.sel) deleteObj(WB.sel); };
+  WB.del = (o) => { o = o || WB.sel; if (o && o.isConnected) deleteObj(o); };
   drawWbWidgets();
   setTool('text'); // 판서를 열면 글자 쓰기부터 (교사용 노트북·휴대폰 모두)
   if (pendingRemote) { const [l, p] = pendingRemote; pendingRemote = null; WB.applyRemote(l, p || new Set()); }
@@ -566,7 +576,14 @@ document.addEventListener('keydown', (e) => {
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !wbEl.contains(ae)) return; // 설정 창 등 다른 입력 칸은 원래대로
     e.preventDefault(); WB.undo();
   }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && !editing && WB.sel && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); WB.del(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !editing && WB.sel && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); WB.del(); return; }
+  // 글을 쓰는 중(테두리가 보일 때) Delete 키: 글상자를 통째로 지워요 (Ctrl+Z로 되살림)
+  // 단, 글자를 끌어서 골라 두었으면 고른 글자만 지워요. Backspace는 예전처럼 한 글자씩.
+  if (e.key === 'Delete' && editing && WB.sel && WB.sel.contains(document.activeElement)) {
+    const sl = getSelection();
+    if (sl && !sl.isCollapsed) return;
+    e.preventDefault(); const o = WB.sel; document.activeElement.blur(); WB.del(o);
+  }
 });
 document.addEventListener('paste', (e) => {
   if (!wbEl || !wbEl.isConnected) return;
