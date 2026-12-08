@@ -28,7 +28,7 @@ body.theme-sunset:not([data-view=board]) #bg{background-color:#FFF1E2;background
 body.theme-sunset .bellbtn{background:linear-gradient(160deg,#FF8F70,#E36A85);box-shadow:0 6px 0 #B8485F,0 10px 18px rgba(227,106,133,.35)}
 body.theme-sunset .bellbtn:active{box-shadow:0 2px 0 #B8485F}
 body.theme-sunset .clock .hm{color:var(--violet)}
-body.theme-sunset .mini-light{background:#3A2F55}
+body.theme-sunset .warn-mini,body.theme-sunset .warns{background:#3A2F55}
 body.theme-sunset .tt .p{background:#F6F1F8}
 body.theme-sunset .tt .p:hover:not(.now){background:var(--violet-soft)}
 body.theme-sunset .tt .p.now{background:var(--grad);color:#fff;box-shadow:0 6px 14px rgba(95,75,139,.35)}

@@ -343,7 +343,7 @@ function soundBody() {
     <div class="set-sec"><h3>자동 소리</h3>
       <label class="chk"><input type="checkbox" data-r="on" ${s.on ? 'checked' : ''}> 소리 켬 (효과음 전체)</label>
       <label class="chk"><input type="checkbox" data-r="auto" ${s.auto ? 'checked' : ''}> 자동 종소리 (수업 시작 · 2분 전 · 쉬는 시간 시작)</label>
-      <p class="note">이름표 이동, 이름 뽑기, 신호등 누름 소리는 '소리 켬'일 때만 나요.</p></div>
+      <p class="note">이름표 이동, 이름 뽑기, 경고 칸 누름 소리는 '소리 켬'일 때만 나요. (경고 5번 경보는 소리 끔이어도 울려요)</p></div>
     <div class="set-sec"><h3>음원 주소 추가</h3>
       <input type="text" data-r="cname" placeholder="이름 (예: 우리 반 종)">
       <input type="url" data-r="curl" placeholder="https://… .mp3" style="margin-top:6px">

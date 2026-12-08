@@ -1,7 +1,7 @@
 // 선생님 보드 (게스트 모드 포함): 시계·수업 화면·과제 정류장·위젯 바
 import { $, $$, ic, esc, toast, confetti, confirmBox, setWinStore, closeWin, timerSvg } from './ui.js';
 import { WEEKDAYS, sampleConfig, normalizeConfig, clone, ymd, semesterStart, getPhase, jumpGroups, mmss, isMorning, isLunch, isSpecial } from './data.js';
-import { BELLS, ringBell, FX, setVolume, unlockAudio } from './sound.js';
+import { BELLS, ringBell, FX, setVolume, unlockAudio, warnAlarm } from './sound.js';
 import * as store from './store.js';
 import { getWB, fitWB, setWbFull, wbIsFull, setWbWidgets, setWbHead, onWbFull, isPhone, setWbSync, applyRemote, setTvRatio, myRatio, setWbBell, ringWbBell, setWbCheck } from './whiteboard.js';
 import { initWidgets, applyBg, applyTheme, openBg, openPick, openNoise, openLight, openTimer, applyRemoteTimer, openCheck } from './widgets.js';
@@ -136,12 +136,27 @@ function pinTo(pi, mine) {
   if (mine && !guest()) store.setLive(S.user.uid, { pin: { pi: next, date: S.dateKey, at: Date.now(), dev: DEV } }).catch(() => {});
   S.phaseKey = ''; tick();
 }
-function setLight(c, user) {
-  S.cfg.light.state = c;
-  $$('#miniLight i').forEach((i) => i.classList.toggle('on', i.classList.contains(c)));
-  $$('.lights button').forEach((b) => b.classList.toggle('on', b.classList.contains(c)));
-  if (user) saveCfg();
+/* ---------- 경고 (예전 신호등): 5칸, 누른 칸까지 차례로 불이 켜짐 ----------
+ * 1·2 노랑, 3 주황, 4 빨강에 가까운 색, 5 경보(누르면 크게 한 번 울림). 켜진 칸을 다시 누르면 그 칸이 꺼짐 */
+let warnPrev = null; // 바로 전에 그린 칸 수 (다른 화면에서 5가 켜졌을 때 울리려고)
+const WARN_SHOWN = new Set();
+function warnClick(k) {
+  const L = S.cfg.light, n = (L.warn || 0) === k ? k - 1 : k;
+  L.warn = n; L.warnAt = Date.now(); warnPrev = n;
+  if (n === 5) warnAlarm(); else fx('light');
+  drawWarn(); saveCfg();
 }
+function drawWarn() {
+  const L = S.cfg.light, n = L.warn || 0;
+  // 다른 화면(폰 등)에서 5번을 켰으면 이 화면에서도 한 번 울림 (열자마자 옛 기록으로 울리지는 않게)
+  if (warnPrev != null && n === 5 && warnPrev < 5 && Date.now() - (L.warnAt || 0) < 15000 && (L.warnAt || 0) > (LIVE.started || 0) && !WARN_SHOWN.has(L.warnAt)) warnAlarm();
+  WARN_SHOWN.add(L.warnAt); warnPrev = n;
+  $$('[data-warn]').forEach((b) => b.classList.toggle('on', +b.dataset.warn <= n));
+}
+function warnCells(big) {
+  return [1, 2, 3, 4, 5].map((k) => `<button class="wc w${k}" data-warn="${k}" title="${k === 5 ? '경보 (크게 한 번 울려요)' : k + '단계'}">${big ? (k === 5 ? ic('bell') : `<b>${k}</b>`) : ''}</button>`).join('');
+}
+function bindWarn(root) { root.querySelectorAll('[data-warn]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); warnClick(+b.dataset.warn); }; }); }
 function drawBellSel() {
   const s = S.cfg.sound;
   $('#bellSel').innerHTML = [...BELLS.map((b) => b.name), ...s.custom.map((c) => c.name)].map((n, i) => `<option value="${i}" ${i === s.bell ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -560,7 +575,7 @@ function tick() {
 
 function applyAll() {
   setVolume(S.cfg.sound.volume);
-  applyTheme(); applyBg(); drawBellSel(); setLight(S.cfg.light.state, false); drawAcct(); drawBar();
+  applyTheme(); applyBg(); drawBellSel(); drawWarn(); drawAcct(); drawBar();
   S.phaseKey = ''; tick();
 }
 
@@ -644,7 +659,7 @@ addEventListener('resize', () => { clearTimeout(publishRatio.t); publishRatio.t 
 
 function startLive() {
   const uid = S.user.uid;
-  // 1) 설정 (시간표·명단·신호등·소리…): 다른 화면에서 바꾸면 여기도 바뀜
+  // 1) 설정 (시간표·명단·경고·소리…): 다른 화면에서 바꾸면 여기도 바뀜
   store.watchConfig(uid, (c) => {
     if (!c || store.isPending('config')) return;
     const st = stable(c); if (st === LIVE.lastCfg || st === stable(S.cfg)) { LIVE.lastCfg = st; return; }
@@ -712,7 +727,7 @@ export async function startBoard(user) {
   // 위젯·설정·학생 창 연결
   setWinStore((k) => S.cfg.wins[k], (k, v) => { S.cfg.wins[k] = v; if (!guest()) saveCfg(); });
   initWidgets({
-    cfg: () => S.cfg, save: () => { if (!guest()) saveCfg(); }, soundOn, roster, setLight,
+    cfg: () => S.cfg, save: () => { if (!guest()) saveCfg(); }, soundOn, roster, warnCells, bindWarn, drawWarn,
     timerSync: (t) => { if (!guest()) store.setLive(S.user.uid, { timer: { ...t, dev: DEV } }).catch(() => {}); },
     bgImage: () => S.bgImage,
     setBgImage: (d) => { S.bgImage = d; if (!guest()) store.saveBgImage(S.user.uid, d); },
@@ -738,7 +753,7 @@ export async function startBoard(user) {
     onChange: () => { drawBar(); drawTasks(); },
   });
   // 판서를 크게 볼 때도 판서 위쪽 막대에서 위젯을 바로 열 수 있게
-  setWbWidgets([['clock', '타이머', openTimer], ['dice', '이름 뽑기', openPick], ['mic', '소음', openNoise], ['light', '신호등', openLight]]);
+  setWbWidgets([['clock', '타이머', openTimer], ['dice', '이름 뽑기', openPick], ['mic', '소음', openNoise], ['warn', '경고', openLight]]);
   setWbCheck(openCheck);
   if (user) {
     onSeats((seats) => { S.seats = seats; drawTasks(); });
@@ -751,6 +766,7 @@ export async function startBoard(user) {
   $('#moreBar').onclick = () => { const o = $('#wbar').classList.toggle('open'); $('#moreBar span').textContent = o ? '접기' : '더보기'; };
   $$('#wbar .w[data-w]').forEach((b) => b.addEventListener('click', () => { if (isPhone() && b.dataset.w !== 'sound' && b.dataset.w !== 'wake') { $('#wbar').classList.remove('open'); $('#moreBar span').textContent = '더보기'; } }));
   setWbBell(() => $('#bellBtn').click()); // 판서 크게 보기의 집중 종도 같은 종 (다른 화면에도 울림)
+  $('#warnMini').innerHTML = warnCells(false); bindWarn($('#warnMini'));
   $('#bellBtn').onclick = () => {
     ringNow();
     if (!guest()) store.setLive(S.user.uid, { bell: { at: Date.now(), i: S.cfg.sound.bell, dev: DEV } }).catch(() => {}); // 다른 화면(TV)도 울림
