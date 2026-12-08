@@ -18,6 +18,7 @@
  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.6 2.2H4.4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M12 3v2"/></symbol>
  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></symbol>
  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.2"/><path d="M12 17.2v.01"/></symbol>
  <symbol id="i-light" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="7.5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="16.5" r="1.6"/></symbol>
  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 18h3"/></symbol>
  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
@@ -83,7 +84,7 @@
       <div class="feat"><svg class="i"><use href="#i-pen"/></svg><b>판서</b><span>펜·글자·네온 음영·사진 붙여 넣기</span></div>
       <div class="feat"><svg class="i"><use href="#i-tasks"/></svg><b>과제 현황</b><span>순서대로 정류장 또는 골라서 체크</span></div>
       <div class="feat"><svg class="i"><use href="#i-phone"/></svg><b>학생 폰 연결</b><span>학생이 스스로 체크하고 메시지를 보내요</span></div>
-      <div class="feat"><svg class="i"><use href="#i-mic"/></svg><b>소음·신호등</b><span>교실 소리에 따라 신호등이 바뀌어요</span></div>
+      <div class="feat"><svg class="i"><use href="#i-mic"/></svg><b>소음·경고</b><span>교실 소리 측정, 5단계 경고와 경보</span></div>
       <div class="feat"><svg class="i"><use href="#i-bell"/></svg><b>타이머·집중 종</b><span>모래시계·부채꼴·숫자, 끝나면 종소리</span></div>
     </div>
   </div>
@@ -117,7 +118,7 @@
     </div>
     <div class="clock"><span class="hm num" id="hm">--:--</span><span class="s num" id="ss">--</span></div>
     <div class="date" id="date"></div>
-    <div class="mini-light" id="miniLight" title="신호등"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+    <div class="warn-mini" id="warnMini" title="경고 (눌러서 켜고 끄기)"></div>
     <div class="tt" id="tt"></div>
     <div class="right">
       <div class="acct" id="acct"></div>
@@ -134,7 +135,7 @@
     <button class="w" data-w="bg"><svg class="i"><use href="#i-image"/></svg>배경</button>
     <button class="w pri" data-w="pick"><svg class="i"><use href="#i-dice"/></svg>이름 뽑기</button>
     <button class="w" data-w="noise"><svg class="i"><use href="#i-mic"/></svg>소음 측정</button>
-    <button class="w pri" data-w="light"><svg class="i"><use href="#i-light"/></svg>신호등</button>
+    <button class="w pri" data-w="light"><svg class="i"><use href="#i-warn"/></svg>경고</button>
     <button class="w pri" data-w="timer"><svg class="i"><use href="#i-clock"/></svg>타이머</button>
     <button class="w" data-w="tasks"><svg class="i"><use href="#i-tasks"/></svg>과제 현황</button>
     <button class="w" data-w="students"><svg class="i"><use href="#i-phone"/></svg>학생 입장</button>

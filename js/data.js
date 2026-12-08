@@ -56,7 +56,7 @@ export function sampleConfig() {
     showTasks: true,
     tasksClosed: false,
     bg: { kind: 'pattern', value: 'sunset', color: '#FFF4E0', dim: 0 },
-    light: { state: 'g', link: false, yellow: 45, red: 70 },
+    light: { state: 'g', link: false, yellow: 45, red: 70, warn: 0, warnAt: 0 }, // warn: 경고 칸(0~5), warnAt: 마지막으로 누른 시각
     wins: {},
     wakeLock: true,
     barMini: false,

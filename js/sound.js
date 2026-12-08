@@ -70,6 +70,11 @@ function playUrl(url) {
   });
 }
 
+/** 경고 5번 칸: 크게 한 번 울리는 경보 (소리 끔 상태에서도 울림) */
+export function warnAlarm() {
+  for (let i = 0; i < 4; i++) { tone(988, 0.22, 'square', 0.32, i * 0.3); tone(1319, 0.22, 'square', 0.28, i * 0.3 + 0.15); }
+  hit(1568, 1.2, 0.9, 1.4);
+}
 /** 집중 종: 소리 끔 상태에서도 울림. idx가 BELLS 길이 이상이면 사용자 음원 */
 export async function ringBell(idx, custom = []) {
   if (idx < BELLS.length) { BELLS[idx].play(); return; }
@@ -85,6 +90,6 @@ export const FX = {
   move: (up) => tone(up ? 880 : 520, 0.08, 'triangle', 0.14),                                // 이름표 이동
   tick: (n) => tone(600 + n * 10, 0.04, 'triangle', 0.12),                                   // 이름 뽑기
   win: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.25, i * 0.08)); },
-  light: () => tone(700, 0.06, 'triangle', 0.14),                                            // 신호등 누름
+  light: () => tone(700, 0.06, 'triangle', 0.14),                                            // 경고 칸 누름
   celebrate: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 'triangle', 0.25, i * 0.09)); },
 };

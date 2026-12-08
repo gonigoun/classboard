@@ -1,8 +1,8 @@
-// 위젯: 배경, 이름 뽑기, 소음 측정(실제 마이크), 신호등
+// 위젯: 배경, 이름 뽑기, 소음 측정(실제 마이크), 경고(예전 신호등)
 import { $, ic, esc, toast, confetti, openWin, closeWin, isWinOpen, timerSvg } from './ui.js';
 import { FX, BELLS, ringBell, stopSounds } from './sound.js';
 
-let ctx = null; // app.js가 넘겨주는 { cfg(), save(), soundOn(), roster(), setLight(), bgImage(), setBgImage() }
+let ctx = null; // app.js가 넘겨주는 { cfg(), save(), soundOn(), roster(), warnCells(), bindWarn(), drawWarn(), bgImage(), setBgImage() }
 export function initWidgets(c) { ctx = c; }
 const fx = (name, ...a) => { if (ctx.soundOn()) FX[name](...a); };
 
@@ -233,17 +233,13 @@ export function openCheck() {
   });
 }
 
-/* ---------- 신호등 ---------- */
+/* ---------- 경고 (예전 신호등) ---------- */
+// 5칸이 점점 커지는(크레센도) 모양. 누른 칸까지 불이 켜지고, 켜진 칸을 다시 누르면 꺼져요. 5번은 경보가 한 번 크게 울려요.
 export function openLight() {
-  const L = ctx.cfg().light;
-  openWin('light', '신호등', 'light', `<div class="lights"><button class="r">조용히</button><button class="y">작은 목소리</button><button class="g">자유롭게</button></div>
-     <label class="chk"><input type="checkbox" data-r="lk" ${L.link ? 'checked' : ''}> 소음 측정기와 연동 (교실 소리에 따라 자동으로 바뀜)</label>`, (w) => {
-    w.querySelectorAll('.lights button').forEach((b) => { b.onclick = () => { ctx.setLight(b.className.split(' ')[0], true); fx('light'); }; });
-    ctx.setLight(L.state, false);
-    w.querySelector('[data-r=lk]').onchange = (e) => {
-      L.link = e.target.checked; ctx.save();
-      if (L.link && !isWinOpen('noise')) { openNoise(); toast('소음 측정을 켰어요. 측정 창이 열려 있는 동안 신호등이 자동으로 바뀌어요'); }
-    };
+  openWin('light', '경고', 'warn', `<div class="warns">${ctx.warnCells(true)}</div>
+     <div class="row warn-row"><button class="btn ghost" data-r="off">${ic('reset')}모두 끄기</button><span class="note">칸을 누르면 그 칸까지 불이 켜지고, 켜진 칸을 다시 누르면 꺼져요. 5번은 경보가 한 번 크게 울려요.</span></div>`, (w) => {
+    ctx.bindWarn(w); ctx.drawWarn();
+    w.querySelector('[data-r=off]').onclick = () => { const L = ctx.cfg().light; L.warn = 0; L.warnAt = Date.now(); ctx.drawWarn(); ctx.save(); };
   });
 }
 
@@ -270,10 +266,9 @@ export function openNoise() {
        <div class="meter-side"><div><b class="num" data-r="mv" style="font-size:34px">–</b> <span style="color:var(--muted)">/ 100</span></div>
          <label>노란불 기준 <span class="num" data-r="yv">${L.yellow}</span><input type="range" data-r="sy" min="5" max="95" value="${L.yellow}"></label>
          <label>빨간불 기준 <span class="num" data-r="rv">${L.red}</span><input type="range" data-r="sr" min="10" max="100" value="${L.red}"></label>
-         <div style="color:var(--muted)">최근 최고값 <b class="num" data-r="mpk">–</b></div>
-         <label class="chk"><input type="checkbox" data-r="lk" ${L.link ? 'checked' : ''}> 신호등과 연동</label></div></div>
+         <div style="color:var(--muted)">최근 최고값 <b class="num" data-r="mpk">–</b></div></div></div>
      <div class="note" data-r="msg">마이크를 켜는 중이에요…</div>
-     <div class="note">숫자는 교정된 소음계가 아니라 이 노트북 마이크로 잰 <b>상대적인 소리 크기</b>예요. 박수 한 번에는 바뀌지 않고, 1.5초 넘게 이어질 때 신호등 색이 바뀌어요.</div>`, (w) => startMic(w), stopMic);
+     <div class="note">숫자는 교정된 소음계가 아니라 이 노트북 마이크로 잰 <b>상대적인 소리 크기</b>예요. 박수 한 번에는 바뀌지 않고, 1.5초 넘게 이어질 때 막대 색이 바뀌어요.</div>`, (w) => startMic(w), stopMic);
 }
 
 async function startMic(w) {
@@ -284,7 +279,6 @@ async function startMic(w) {
   q('sy').oninput = () => { L.yellow = Math.min(+q('sy').value, L.red - 5); q('sy').value = L.yellow; lines(); };
   q('sr').oninput = () => { L.red = Math.max(+q('sr').value, L.yellow + 5); q('sr').value = L.red; lines(); };
   q('sy').onchange = q('sr').onchange = () => ctx.save();
-  q('lk').onchange = (e) => { L.link = e.target.checked; ctx.save(); };
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { q('msg').textContent = MIC_ERR.SecurityError; return; }
   let stream;
   try {
@@ -311,11 +305,8 @@ async function startMic(w) {
     q('mf').style.background = c === 'r' ? 'var(--red)' : c === 'y' ? 'var(--yellow)' : 'var(--green)';
     q('mp').style.bottom = peak + '%';
     q('mv').textContent = Math.round(sm); q('mpk').textContent = Math.round(peak);
-    if (L.link) {
-      if (c !== pending) { pending = c; since = 0; } else since += dt;
-      if (since >= 1.5 && c !== L.state) ctx.setLight(c, false); // 잠깐 머문 뒤 바뀜
-    }
-    q('mt').classList.toggle('alarm', L.state === 'r');
+    if (c !== pending) { pending = c; since = 0; } else since += dt;
+    q('mt').classList.toggle('alarm', pending === 'r' && since >= 1.5); // 시끄러운 소리가 잠깐 이어지면 측정기 테두리로 알림
     mic.raf = requestAnimationFrame(loop);
   };
   mic.raf = requestAnimationFrame(loop);
