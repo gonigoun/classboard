@@ -282,18 +282,32 @@ function buildWB() {
   }
   function drag(e, o, mode) {
     e.preventDefault(); e.stopPropagation(); select(o);
+    const ae = document.activeElement; if (ae && ae.isContentEditable && o.contains(ae)) ae.blur(); // 커서를 빼야 Delete가 상자 전체에 들어감
     const k = WB.scale, sx = e.clientX, sy = e.clientY, g0 = { ...o._g, w: o.offsetWidth / k, h: o.offsetHeight / k }, ratio = g0.w / g0.h, s0 = o._t && o._t.size;
     const mv = (ev) => {
       const dx = (ev.clientX - sx) / k, dy = (ev.clientY - sy) / k;
       if (mode === 'move') { o._g.x = g0.x + dx; o._g.y = g0.y + dy; }
-      else if (mode === 'fs') { // 글상자 모서리: 글자 전체 크기를 한꺼번에 (고른 글자 크기 비율은 그대로)
-        const f = Math.max(0.1, Math.max((g0.w + dx) / g0.w, (g0.h + dy) / g0.h));
+      else if (mode.startsWith('fs')) { // 글상자 손잡이(꼭지점·모서리 8곳): 글자 전체 크기를 한꺼번에, 반대쪽은 제자리
+        const h = mode.split(':')[1] || 'se', fx = h.includes('e') ? 1 : h.includes('w') ? -1 : 0, fy = h.includes('s') ? 1 : h.includes('n') ? -1 : 0;
+        const rx = (g0.w + fx * dx) / g0.w, ry = (g0.h + fy * dy) / g0.h;
+        const f = Math.max(0.1, fx && fy ? Math.max(rx, ry) : fx ? rx : ry);
         o._t.size = Math.max(10, Math.min(400, Math.round(s0 * f)));
         if (WB.sel === o && WB.tool === 'text') { WB.txt.size = o._t.size; showSize(); }
+        place(o);
+        const nw = o.offsetWidth / k, nh = o.offsetHeight / k;
+        o._g.x = fx < 0 ? g0.x + g0.w - nw : fx ? g0.x : g0.x + (g0.w - nw) / 2;
+        o._g.y = fy < 0 ? g0.y + g0.h - nh : fy ? g0.y : g0.y + (g0.h - nh) / 2;
       }
-      else if (mode === 'e') o._g.w = Math.max(40, g0.w + dx);
-      else if (mode === 's') o._g.h = Math.max(30, g0.h + dy);
-      else { const d = Math.abs(dx) > Math.abs(dy * ratio) ? dx : dy * ratio; o._g.w = Math.max(40, g0.w + d); o._g.h = o._g.w / ratio; }
+      else { // 그림 손잡이: 꼭지점은 비율 그대로, 모서리는 그쪽 방향만 늘이기 — 반대쪽은 제자리
+        const fx = mode.includes('e') ? 1 : mode.includes('w') ? -1 : 0, fy = mode.includes('s') ? 1 : mode.includes('n') ? -1 : 0;
+        let w = g0.w, h = g0.h;
+        if (fx && fy) { const dw = fx * dx, dh = fy * dy * ratio, d = Math.abs(dw) > Math.abs(dh) ? dw : dh; w = Math.max(40, g0.w + d); h = w / ratio; }
+        else if (fx) w = Math.max(40, g0.w + fx * dx);
+        else h = Math.max(30, g0.h + fy * dy);
+        o._g.w = w; o._g.h = h;
+        if (fx < 0) o._g.x = g0.x + g0.w - w;
+        if (fy < 0) o._g.y = g0.y + g0.h - h;
+      }
       place(o);
     };
     const before = stateOf(o);
@@ -304,14 +318,22 @@ function buildWB() {
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   }
+  /** 크기 손잡이: 꼭지점 4곳 + 모서리 4곳 (글상자는 글자 크기, 그림은 그림 크기) */
+  const HD = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+  function addHandles(o, txt) {
+    HD.forEach((h) => {
+      const el = document.createElement('span'); el.className = `hd ${h}${txt ? ' fs' : ''}`;
+      el.title = txt ? '끌어서 글자 전체 크기 바꾸기' : h.length === 2 ? '끌어서 크기 바꾸기 (비율 유지)' : '끌어서 늘이기·줄이기';
+      el.onpointerdown = (e) => drag(e, o, txt ? 'fs:' + h : h); o.appendChild(el);
+    });
+  }
   function addImage(src) {
     const im = new Image();
     im.onload = () => {
       const w = Math.min(im.naturalWidth / WB.scale, LW * 0.45), h = w * im.naturalHeight / im.naturalWidth;
       const o = makeObj('img', (LW - w) / 2, Math.max(16, (H / WB.scale - h) / 2)); o._g.w = w; o._g.h = h;
       o.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="">`);
-      o.insertAdjacentHTML('beforeend', '<span class="hd se" title="비율 유지"></span><span class="hd e"></span><span class="hd s"></span>');
-      o.querySelectorAll('.hd').forEach((hd) => { hd.onpointerdown = (e) => drag(e, o, hd.classList[1]); });
+      addHandles(o, false);
       place(o); setTool('select'); select(o);
     };
     im.src = src;
@@ -326,7 +348,7 @@ function buildWB() {
     o.appendChild(ed);
     // 테두리 둘레 어디를 잡아도 옮길 수 있게 (위·아래·왼쪽·오른쪽 띠)
     ['t', 'r', 'b', 'l'].forEach((k) => { const g = document.createElement('span'); g.className = 'edge ' + k; g.title = '끌어서 옮기기'; g.onpointerdown = (e) => drag(e, o, 'move'); o.appendChild(g); });
-    const hd = document.createElement('span'); hd.className = 'hd se fs'; hd.title = '끌어서 글자 전체 크기 바꾸기'; hd.onpointerdown = (e) => drag(e, o, 'fs'); o.appendChild(hd);
+    addHandles(o, true);
     if (data) { if (data.html) ed.innerHTML = cleanHTML(data.html); else ed.textContent = data.text || ''; }
     place(o);
     ed.addEventListener('paste', (e) => { const s = e.clipboardData.getData('text/plain'); if (s) { e.preventDefault(); document.execCommand('insertText', false, s); } });
@@ -576,14 +598,9 @@ document.addEventListener('keydown', (e) => {
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !wbEl.contains(ae)) return; // 설정 창 등 다른 입력 칸은 원래대로
     e.preventDefault(); WB.undo();
   }
+  // 테두리(또는 그림)를 눌러 고른 상태에서 Delete·Backspace: 상자를 통째로 지움 (Ctrl+Z로 되살림)
+  // 글자 안에 커서가 있을 때는 브라우저가 한 글자씩 지움
   if ((e.key === 'Delete' || e.key === 'Backspace') && !editing && WB.sel && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); WB.del(); return; }
-  // 글을 쓰는 중(테두리가 보일 때) Delete 키: 글상자를 통째로 지워요 (Ctrl+Z로 되살림)
-  // 단, 글자를 끌어서 골라 두었으면 고른 글자만 지워요. Backspace는 예전처럼 한 글자씩.
-  if (e.key === 'Delete' && editing && WB.sel && WB.sel.contains(document.activeElement)) {
-    const sl = getSelection();
-    if (sl && !sl.isCollapsed) return;
-    e.preventDefault(); const o = WB.sel; document.activeElement.blur(); WB.del(o);
-  }
 });
 document.addEventListener('paste', (e) => {
   if (!wbEl || !wbEl.isConnected) return;
