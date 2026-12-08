@@ -126,7 +126,7 @@ body.wb-full .stage{backdrop-filter:none;-webkit-backdrop-filter:none}
 .obj img{width:100%;height:100%;display:block;pointer-events:none;user-select:none;border-radius:4px}
 .obj.txt{min-width:40px;width:max-content;padding:2px 6px;line-height:.95}
 .obj.txt [contenteditable]{outline:none;min-height:1em;white-space:pre-wrap;font-family:var(--body);cursor:text}
-.obj.txt .hd.fs{right:-14px;bottom:-14px;width:24px;height:24px;border-radius:50%;cursor:nwse-resize;touch-action:none}
+.obj.txt .hd.fs{width:22px;height:22px;border-radius:50%;touch-action:none}
 .txsz{display:flex;align-items:center;gap:6px}
 .txscope{font-size:12px;font-weight:700;color:var(--muted);background:#F2F5FA;border-radius:999px;padding:4px 9px;white-space:nowrap}
 .txscope.on{background:var(--blue);color:#fff}
@@ -134,11 +134,18 @@ body.wb-full .stage{backdrop-filter:none;-webkit-backdrop-filter:none}
 .grip,.del,.hd{display:none;position:absolute}
 .obj.sel .grip,.obj.sel .del,.obj.sel .hd{display:flex}
 .grip{top:-36px;left:-4px;height:28px;padding:0 10px;gap:4px;border-radius:8px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;align-items:center;cursor:move;white-space:nowrap}
-.del{top:-18px;right:-18px;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;align-items:center;justify-content:center;font-size:16px;z-index:2}
+.del{top:-40px;right:-4px;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;align-items:center;justify-content:center;font-size:16px;z-index:2}
 .hd{width:20px;height:20px;background:#fff;border:3px solid var(--blue);border-radius:6px;z-index:2}
-.hd.se{right:-12px;bottom:-12px;cursor:nwse-resize}
+.hd{touch-action:none}
+/* 크기 손잡이 8곳: 꼭지점 4 + 모서리 4 */
+.hd.nw{left:-12px;top:-12px;cursor:nwse-resize}
+.hd.n{top:-12px;left:50%;margin-left:-10px;cursor:ns-resize}
+.hd.ne{right:-12px;top:-12px;cursor:nesw-resize}
 .hd.e{right:-12px;top:50%;margin-top:-10px;cursor:ew-resize}
+.hd.se{right:-12px;bottom:-12px;cursor:nwse-resize}
 .hd.s{bottom:-12px;left:50%;margin-left:-10px;cursor:ns-resize}
+.hd.sw{left:-12px;bottom:-12px;cursor:nesw-resize}
+.hd.w{left:-12px;top:50%;margin-top:-10px;cursor:ew-resize}
 .paste-hint{position:absolute;right:14px;bottom:10px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.9);padding:4px 10px;border-radius:8px;pointer-events:none}
 
 /* 쉬는 시간 */
@@ -1062,3 +1069,14 @@ body.theme-sunset .wb-bell:active{box-shadow:0 2px 0 #B8485F}
 .wb-bar .aln{display:inline-flex;gap:2px;background:#F2F5FA;border-radius:12px;padding:3px;flex:none}
 .wb-bar .aln .tb.al{min-width:0;padding:6px 8px;border:none;background:transparent;color:var(--muted)}
 .wb-bar .aln .tb.al.sel{background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(20,30,60,.12)}
+
+/* 판서 위 떠 있는 과제 창: 창 크기(너비·높이 중 좁은 쪽)에 맞춰 이름·제목도 함께 커짐 */
+.tasks.wbbar:not(.closed){container-type:size}
+.tasks.wbbar:not(.closed) .tasks-head h2{font-size:clamp(22px,min(3.1cqw,4.6cqh),56px)}
+.tasks.wbbar:not(.closed) .tasks-head .cnt{font-size:clamp(17px,min(2.4cqw,3.5cqh),44px)}
+.tasks.wbbar:not(.closed) .st .lbl,.tasks.wbbar:not(.closed) .track.day .lbl{font-size:clamp(16px,min(2.3cqw,3.4cqh),48px)}
+.tasks.wbbar:not(.closed) .st .mark,.tasks.wbbar:not(.closed) .track.day .st .mark{width:clamp(34px,min(4.8cqw,7cqh),88px);height:clamp(34px,min(4.8cqw,7cqh),88px);font-size:clamp(14px,min(2cqw,2.9cqh),36px)}
+.tasks.wbbar:not(.closed) .track::before{top:calc(clamp(17px,min(2.4cqw,3.5cqh),44px) + 2px)}
+.tasks.wbbar:not(.closed) .tag,.tasks.wbbar:not(.closed) .track.day .tag{font-size:clamp(15px,min(2.4cqw,3.5cqh),52px);padding:.28em .5em;border-radius:.6em}
+.tasks.wbbar:not(.closed) .tgrid th,.tasks.wbbar:not(.closed) .tgrid td{font-size:clamp(14px,min(2.1cqw,3.1cqh),40px)}
+.tasks.wbbar:not(.closed) .lsel-b{font-size:clamp(14px,min(1.9cqw,2.8cqh),32px)}
