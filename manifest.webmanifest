@@ -1,0 +1,14 @@
+{
+  "name": "고운샘터 · 우리 반 교실 보드",
+  "short_name": "고운샘터",
+  "description": "시간표 · 판서 · 과제 한눈에",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#3A2F55",
+  "theme_color": "#3A2F55",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
