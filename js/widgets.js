@@ -190,22 +190,25 @@ const QC_COLORS = [
   ['#FF8A1F', '#fff', '#5B3A29', '주황·밤색'],
   ['#2EC8FF', '#06324A', '#2D3A8C', '하늘·남보라'],
 ];
-let QCS = []; // [{ id, title, mode:'p'|'g', done:[], gdone:[], groups, color, at }]
+let QCS = []; // [{ id, title, mode:'p'|'g', done:[], gdone:[], ex:[], gex:[], groups, color, at }] — ex: 예외(결석 등)
 const qcDraw = new Map(); // 열려 있는 창 → 다시 그리기
 const qcSeen = new Set(); // 이 화면이 이미 본 체크 (✕로 닫은 것은 다시 띄우지 않게)
 const qcKey = (id) => 'qc:' + id;
 const qcMobile = () => matchMedia('(max-width:760px)').matches;
 let qcTimer = 0;
-function qcSave() { clearTimeout(qcTimer); qcTimer = setTimeout(() => ctx.qcSync(QCS.map((c) => ({ ...c }))), 250); }
+let qcPending = false;
+function qcFlush() { clearTimeout(qcTimer); if (qcPending) { qcPending = false; ctx.qcSync(QCS.map((c) => ({ ...c }))); } }
+function qcSave() { qcPending = true; clearTimeout(qcTimer); qcTimer = setTimeout(qcFlush, 250); }
+addEventListener('pagehide', qcFlush); // 바로 새로고침·닫기 해도 마지막 체크까지 저장
 function qcNew() {
   const used = new Set(QCS.map((c) => c.color));
   const color = [0, 1, 2, 3, 4].find((k) => !used.has(k)) ?? QCS.length % QC_COLORS.length;
-  const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: '', mode: 'p', done: [], gdone: [], groups: lsNum('cb:qcGroups', 6), color, at: Date.now() };
+  const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: '', mode: 'p', done: [], gdone: [], ex: [], gex: [], groups: lsNum('cb:qcGroups', 6), color, at: Date.now() };
   QCS.push(c); qcSeen.add(c.id); qcSave(); return c;
 }
 /** 다른 화면(또는 처음 불러올 때) 받은 체크 목록 적용 */
 export function applyRemoteQc(list) {
-  QCS = (list || []).map((c) => ({ title: '', mode: 'p', done: [], gdone: [], groups: 6, color: 0, ...c }));
+  QCS = (list || []).map((c) => ({ title: '', mode: 'p', done: [], gdone: [], ex: [], gex: [], groups: 6, color: 0, ...c }));
   const ids = new Set(QCS.map((c) => c.id));
   [...qcDraw.keys()].forEach((id) => { if (!ids.has(id)) closeWin(qcKey(id)); }); // 다른 화면에서 끝낸 체크는 닫기
   QCS.forEach((c) => {
@@ -228,8 +231,9 @@ function openOne(c) {
      <div class="qc-cnt" data-r="c"></div>
      <div class="qc-sec todo"><b>아직</b><div class="qc-tags" data-r="todo"></div></div>
      <div class="qc-sec done"><b>했어요 <small>먼저 한 순서</small></b><div class="qc-tags" data-r="done"></div></div>
+     <div class="qc-sec ex"><b>예외 <small>결석·기타 사유 (인원 수에서 빠져요)</small></b><div class="qc-tags" data-r="ex"></div></div>
      <div class="row"><button class="btn ghost" data-r="add">${ic('plus')}체크 하나 더</button><button class="btn ghost" data-r="rs">${ic('reset')}새로 시작</button><button class="btn qc-fin" data-r="fin">${ic('flag')}완료</button>
-       <span class="note">완료나 새로 시작을 누르기 전까지 저장돼요</span></div>`, (w) => {
+       <span class="note">한 번 누르면 했어요 · 두 번 누르면 예외 · 완료나 새로 시작 전까지 저장돼요</span></div>`, (w) => {
     w.classList.add('qc');
     w.style.setProperty('--qt', col[0]); w.style.setProperty('--qtf', col[1]); w.style.setProperty('--qd', col[2]);
     const cur = () => QCS.find((x) => x.id === c.id) || c;
@@ -238,7 +242,9 @@ function openOne(c) {
     t.oninput = () => { cur().title = t.value; qcSave(); };
     t.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') t.blur(); }; // 판서 단축키로 새지 않게
     const gn = q('gn');
-    gn.onchange = () => { const x = cur(); x.groups = +gn.value; x.gdone = x.gdone.filter((k) => k < x.groups); try { localStorage.setItem('cb:qcGroups', gn.value); } catch (e) { /* 저장 막힘 */ } qcSave(); draw(); };
+    // 한 번 누르면 했어요(했어요 칸에서는 아직으로), 두 번 빠르게 누르면 예외(결석 등), 예외 칸에서 한 번 누르면 아직으로
+    let tapK = null, tapT = 0;
+    gn.onchange = () => { const x = cur(); x.groups = +gn.value; x.gdone = x.gdone.filter((k) => k < x.groups); x.gex = (x.gex || []).filter((k) => k < x.groups); try { localStorage.setItem('cb:qcGroups', gn.value); } catch (e) { /* 저장 막힘 */ } qcSave(); draw(); };
     w.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { cur().mode = b.dataset.m; qcSave(); draw(); }; });
     // 개인: 작은 번호 + 이름 / 모둠: 'n모둠'. 했어요 칸은 순서 동그라미만
     const tag = (k, n, i, small) => `<button class="qc-tag" data-k="${k}">${i != null ? `<em>${i}</em>` : small ? `<span>${small}</span>` : ''}${esc(n)}</button>`;
@@ -255,24 +261,45 @@ function openOne(c) {
         const names = ctx.roster(); all = names.map((n, k) => [n, k]).filter(([n]) => n); label = (k) => names[k];
         if (!all.length) { q('todo').innerHTML = '<div class="note">시간표 설정에서 학생 명단을 먼저 넣어 주세요</div>'; q('done').innerHTML = ''; q('c').textContent = ''; return; }
       }
-      const D = (g ? x.gdone : x.done).filter((k) => all.some(([, kk]) => kk === k));
-      q('todo').innerHTML = all.filter(([, k]) => !D.includes(k)).map(([n, k]) => tag(k, n, null, g ? 0 : k + 1)).join('') || '<div class="qc-all">모두 했어요! 🎉</div>';
+      const has = (k) => all.some(([, kk]) => kk === k);
+      const E = ((g ? x.gex : x.ex) || []).filter(has);
+      const D = (g ? x.gdone : x.done).filter((k) => has(k) && !E.includes(k));
+      const total = all.length - E.length; // 예외는 인원 수에서 빠짐
+      q('todo').innerHTML = all.filter(([, k]) => !D.includes(k) && !E.includes(k)).map(([n, k]) => tag(k, n, null, g ? 0 : k + 1)).join('') || '<div class="qc-all">모두 했어요! 🎉</div>';
       q('done').innerHTML = D.map((k, i) => tag(k, label(k), i + 1)).join('');
-      q('todo').parentElement.classList.toggle('empty', D.length === all.length); // 모두 하면 아직 칸도 차분하게
-      q('c').innerHTML = `<b>${D.length}</b> / ${all.length}${g ? '모둠' : '명'} 했어요`;
+      q('ex').innerHTML = E.map((k) => tag(k, label(k), null, g ? 0 : k + 1)).join('');
+
+      q('todo').parentElement.classList.toggle('empty', D.length === total); // 모두 하면 아직 칸도 차분하게
+      q('c').innerHTML = `<b>${D.length}</b> / ${total}${g ? '모둠' : '명'} 했어요${E.length ? ` <small>· 예외 ${E.length}${g ? '모둠' : '명'}</small>` : ''}`;
       w.querySelectorAll('.qc-tag').forEach((b) => {
         b.onclick = () => {
-          const y = cur(), k = +b.dataset.k, arr = y.mode === 'g' ? y.gdone : y.done, was = arr.includes(k);
-          const nx = was ? arr.filter((v) => v !== k) : [...arr, k];
-          if (y.mode === 'g') y.gdone = nx; else y.done = nx;
-          if (!was) { fx('tick', 3); if (nx.length === all.length) { confetti(); fx('win'); } }
-          qcSave(); draw();
+          const k = +b.dataset.k, now = performance.now();
+          if (tapK === k && now - tapT < 350) { tapK = null; move(k, 'ex'); return; } // 두 번 누름 → 예외
+          tapK = k; tapT = now;
+          // 한 번 누름은 잠깐 기다렸다가 (두 번 누름인지 보려고) 바로 실행 — 기다리는 동안 살짝 눌린 모양
+          b.classList.add('tap');
+          setTimeout(() => { if (tapK === k && tapT === now) { tapK = null; move(k, 'one'); } }, 300);
         };
       });
     };
+    const move = (k, how) => {
+      const y = cur(), gg = y.mode === 'g', dk = gg ? 'gdone' : 'done', ek = gg ? 'gex' : 'ex';
+      y[ek] = y[ek] || [];
+      const inEx = y[ek].includes(k), inDone = y[dk].includes(k);
+      if (how === 'ex') { if (!inEx) { y[ek] = [...y[ek], k]; y[dk] = y[dk].filter((v) => v !== k); fx('move', false); } }
+      else if (inEx) y[ek] = y[ek].filter((v) => v !== k);      // 예외 → 아직
+      else if (inDone) y[dk] = y[dk].filter((v) => v !== k);    // 했어요 → 아직 (잘못 눌렀을 때)
+      else {                                                      // 아직 → 했어요
+        y[dk] = [...y[dk], k]; fx('tick', 3);
+        const names = gg ? null : ctx.roster();
+        const n = gg ? y.groups : names.filter((x) => x).length;
+        if (y[dk].length >= n - y[ek].length) { confetti(); fx('win'); }
+      }
+      qcSave(); draw();
+    };
     qcDraw.set(c.id, draw);
     q('add').onclick = () => openOne(qcNew());
-    q('rs').onclick = () => { const x = cur(); x.title = ''; x.done = []; x.gdone = []; t.value = ''; qcSave(); draw(); t.focus(); };
+    q('rs').onclick = () => { const x = cur(); x.title = ''; x.done = []; x.gdone = []; x.ex = []; x.gex = []; t.value = ''; qcSave(); draw(); t.focus(); };
     q('fin').onclick = async () => {
       const x = cur();
       if (!(await confirmBox('이 체크를 끝낼까요?', `${x.title || '빠른 체크'} 창을 닫고 기록을 지워요.`, '완료', false))) return;

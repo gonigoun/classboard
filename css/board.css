@@ -1046,7 +1046,7 @@ body.theme-sunset .wb-bell:active{box-shadow:0 2px 0 #B8485F}
 
 /* 판서: 빠른 체크 (저장 안 함) — 창 크기에 따라 글자도 함께 커짐 */
 .wb-bar .qc-btn{background:#FFF1E8;color:#C2562E;border-color:transparent}
-.win.qc{width:600px;height:560px}
+.win.qc{width:600px;height:min(720px,calc(100vh - 120px))}
 .win.qc .win-b{container-type:size} /* 창 너비·높이 중 더 좁은 쪽에 맞춰 글자 크기 조절 */
 .qc-title{width:100%;font:inherit;font-family:var(--title);font-size:clamp(18px,min(4.2cqw,5.4cqh),64px);padding:.3em .5em;border:2px solid var(--line);border-radius:12px;outline:none}
 .qc-title:focus{border-color:var(--blue)}
@@ -1101,3 +1101,13 @@ body.theme-sunset .wb-bell:active{box-shadow:0 2px 0 #B8485F}
 .tasks.wbbar:not(.closed) .tag,.tasks.wbbar:not(.closed) .track.day .tag{font-size:clamp(15px,min(2.4cqw,3.5cqh),52px);padding:.28em .5em;border-radius:.6em}
 .tasks.wbbar:not(.closed) .tgrid th,.tasks.wbbar:not(.closed) .tgrid td{font-size:clamp(14px,min(2.1cqw,3.1cqh),40px)}
 .tasks.wbbar:not(.closed) .lsel-b{font-size:clamp(14px,min(1.9cqw,2.8cqh),32px)}
+/* 빠른 체크: 예외 칸 (결석·기타 사유) — 차분한 회색, 인원 수에서 빠짐 */
+.qc-sec.ex{background:#E9ECF1;border:2px dashed #B8C0CC}
+.qc-sec.ex[hidden]{display:none}
+.qc-sec.ex>b{color:#5A6474}
+.qc-sec.ex>b::before{background:#8A94A6}
+.qc-sec.ex .qc-tag{background:#fff;border-color:#D3D8E0;color:#6B7280;text-decoration:line-through;text-decoration-color:rgba(107,114,128,.5)}
+.qc-cnt small{font-size:.8em;color:#8A94A6}
+.qc-tag.tap{transform:scale(.94);opacity:.75}
+.qc-tag{transition:transform .1s,opacity .1s;user-select:none;-webkit-user-select:none}
+.qc-tags:empty::after{content:'';display:block;height:1.4em}
