@@ -1,5 +1,5 @@
 // 위젯: 배경, 이름 뽑기, 소음 측정(실제 마이크), 경고(예전 신호등)
-import { $, ic, esc, toast, confetti, openWin, closeWin, isWinOpen, timerSvg } from './ui.js';
+import { $, ic, esc, toast, confetti, openWin, closeWin, isWinOpen, timerSvg, confirmBox } from './ui.js';
 import { FX, BELLS, ringBell, stopSounds } from './sound.js';
 
 let ctx = null; // app.js가 넘겨주는 { cfg(), save(), soundOn(), roster(), warnCells(), bindWarn(), drawWarn(), bgImage(), setBgImage() }
@@ -177,61 +177,113 @@ export function openPick() {
   });
 }
 
-/* ---------- 빠른 체크 (저장하지 않는 '했어요' 확인) ---------- */
-// 노트 정리·설문 참여처럼 과제가 아닌 것을 그 자리에서 확인할 때 씀. 개인별 또는 모둠별로 체크.
-// 창을 닫았다 열어도 이 화면을 새로고침하기 전까지는 그대로 있고, 어디에도 저장하지 않음.
-// (모둠 수만 이 기기에 기억해 둠)
+/* ---------- 빠른 체크 (저장됨 · 여러 개 동시에) ---------- */
+// 노트 정리·설문 참여처럼 그때그때 확인할 것을 개인별 또는 모둠별로 체크.
+// 체크는 저장돼서 '완료'(체크 끝내기)나 '새로 시작'을 누르기 전까지 그대로 남고, 같은 계정의 다른 화면과도 맞춰져요.
+// 여러 개를 동시에 띄울 수 있고, 체크마다 색 조합이 달라요.
 const lsNum = (k, d) => { try { const v = +localStorage.getItem(k); return v || d; } catch (e) { return d; } };
-const QC = { title: '', mode: 'p', done: [], gdone: [], groups: lsNum('cb:qcGroups', 6) }; // done·gdone: 한 순서대로 번호
+// 색 조합: [아직 칸 배경, 아직 칸 글자, 했어요 칸 배경, 이름]
+const QC_COLORS = [
+  ['#FFD60A', '#3B2F00', '#1B4965', '노랑·남색'],
+  ['#FF4FB8', '#fff', '#4A2C6D', '분홍·보라'],
+  ['#39E58C', '#0B3B22', '#1F5F5D', '초록·청록'],
+  ['#FF8A1F', '#fff', '#5B3A29', '주황·밤색'],
+  ['#2EC8FF', '#06324A', '#2D3A8C', '하늘·남보라'],
+];
+let QCS = []; // [{ id, title, mode:'p'|'g', done:[], gdone:[], groups, color, at }]
+const qcDraw = new Map(); // 열려 있는 창 → 다시 그리기
+const qcSeen = new Set(); // 이 화면이 이미 본 체크 (✕로 닫은 것은 다시 띄우지 않게)
+const qcKey = (id) => 'qc:' + id;
+const qcMobile = () => matchMedia('(max-width:760px)').matches;
+let qcTimer = 0;
+function qcSave() { clearTimeout(qcTimer); qcTimer = setTimeout(() => ctx.qcSync(QCS.map((c) => ({ ...c }))), 250); }
+function qcNew() {
+  const used = new Set(QCS.map((c) => c.color));
+  const color = [0, 1, 2, 3, 4].find((k) => !used.has(k)) ?? QCS.length % QC_COLORS.length;
+  const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: '', mode: 'p', done: [], gdone: [], groups: lsNum('cb:qcGroups', 6), color, at: Date.now() };
+  QCS.push(c); qcSeen.add(c.id); qcSave(); return c;
+}
+/** 다른 화면(또는 처음 불러올 때) 받은 체크 목록 적용 */
+export function applyRemoteQc(list) {
+  QCS = (list || []).map((c) => ({ title: '', mode: 'p', done: [], gdone: [], groups: 6, color: 0, ...c }));
+  const ids = new Set(QCS.map((c) => c.id));
+  [...qcDraw.keys()].forEach((id) => { if (!ids.has(id)) closeWin(qcKey(id)); }); // 다른 화면에서 끝낸 체크는 닫기
+  QCS.forEach((c) => {
+    if (qcDraw.has(c.id)) qcDraw.get(c.id)();
+    else if (!qcMobile() && !qcSeen.has(c.id)) openOne(c); // 노트북·TV: 처음 보는 체크는 바로 띄움
+    qcSeen.add(c.id);
+  });
+}
+/** 판서·위젯 바의 '빠른 체크' 버튼: 이 화면에 안 열린 체크가 있으면 다시 띄우고, 없으면 새 체크 */
 export function openCheck() {
-  openWin('qcheck', '빠른 체크', 'tasks', `<input class="qc-title" data-r="t" maxlength="30" placeholder="무엇을 확인할까요? 예: 노트 정리, 설문 참여">
+  const closed = QCS.filter((c) => !qcDraw.has(c.id));
+  if (closed.length) { closed.forEach(openOne); return; }
+  openOne(qcNew());
+}
+function openOne(c) {
+  const col = QC_COLORS[c.color % QC_COLORS.length];
+  openWin(qcKey(c.id), '빠른 체크', 'tasks', `<input class="qc-title" data-r="t" maxlength="30" placeholder="무엇을 확인할까요? 예: 노트 정리, 설문 참여">
      <div class="qc-mode"><div class="seg" data-r="mode"><button data-m="p">개인별</button><button data-m="g">모둠별</button></div>
        <label class="qc-gn" data-r="gnw">모둠 수 <select data-r="gn">${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}">${n}모둠</option>`).join('')}</select></label></div>
      <div class="qc-cnt" data-r="c"></div>
      <div class="qc-sec todo"><b>아직</b><div class="qc-tags" data-r="todo"></div></div>
      <div class="qc-sec done"><b>했어요 <small>먼저 한 순서</small></b><div class="qc-tags" data-r="done"></div></div>
-     <div class="row"><button class="btn ghost" data-r="rs">${ic('reset')}새로 시작</button><span class="note">저장되지 않아요 · 이름을 누르면 바뀌어요</span></div>`, (w) => {
+     <div class="row"><button class="btn ghost" data-r="add">${ic('plus')}체크 하나 더</button><button class="btn ghost" data-r="rs">${ic('reset')}새로 시작</button><button class="btn qc-fin" data-r="fin">${ic('flag')}완료</button>
+       <span class="note">완료나 새로 시작을 누르기 전까지 저장돼요</span></div>`, (w) => {
     w.classList.add('qc');
+    w.style.setProperty('--qt', col[0]); w.style.setProperty('--qtf', col[1]); w.style.setProperty('--qd', col[2]);
+    const cur = () => QCS.find((x) => x.id === c.id) || c;
     const q = (r) => w.querySelector(`[data-r=${r}]`);
-    const t = q('t'); t.value = QC.title;
-    t.oninput = () => { QC.title = t.value; };
+    const t = q('t');
+    t.oninput = () => { cur().title = t.value; qcSave(); };
     t.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') t.blur(); }; // 판서 단축키로 새지 않게
-    const gn = q('gn'); gn.value = String(QC.groups);
-    gn.onchange = () => { QC.groups = +gn.value; QC.gdone = QC.gdone.filter((k) => k < QC.groups); try { localStorage.setItem('cb:qcGroups', gn.value); } catch (e) { /* 저장 막힘 */ } draw(); };
-    w.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { QC.mode = b.dataset.m; draw(); }; });
+    const gn = q('gn');
+    gn.onchange = () => { const x = cur(); x.groups = +gn.value; x.gdone = x.gdone.filter((k) => k < x.groups); try { localStorage.setItem('cb:qcGroups', gn.value); } catch (e) { /* 저장 막힘 */ } qcSave(); draw(); };
+    w.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { cur().mode = b.dataset.m; qcSave(); draw(); }; });
     // 개인: 작은 번호 + 이름 / 모둠: 'n모둠'. 했어요 칸은 순서 동그라미만
     const tag = (k, n, i, small) => `<button class="qc-tag" data-k="${k}">${i != null ? `<em>${i}</em>` : small ? `<span>${small}</span>` : ''}${esc(n)}</button>`;
     const draw = () => {
-      const g = QC.mode === 'g';
-      w.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('sel', b.dataset.m === QC.mode));
+      const x = cur(), g = x.mode === 'g';
+      if (document.activeElement !== t) t.value = x.title || '';
+      w.querySelector('.win-h span').textContent = x.title ? `빠른 체크 · ${x.title}` : '빠른 체크';
+      gn.value = String(x.groups);
+      w.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('sel', b.dataset.m === x.mode));
       q('gnw').hidden = !g; w.classList.toggle('qc-g', g);
       let all, label;
-      if (g) { all = Array.from({ length: QC.groups }, (_, k) => [`${k + 1}모둠`, k]); label = (k) => `${k + 1}모둠`; }
+      if (g) { all = Array.from({ length: x.groups }, (_, k) => [`${k + 1}모둠`, k]); label = (k) => `${k + 1}모둠`; }
       else {
         const names = ctx.roster(); all = names.map((n, k) => [n, k]).filter(([n]) => n); label = (k) => names[k];
         if (!all.length) { q('todo').innerHTML = '<div class="note">시간표 설정에서 학생 명단을 먼저 넣어 주세요</div>'; q('done').innerHTML = ''; q('c').textContent = ''; return; }
-        QC.done = QC.done.filter((k) => names[k]);
       }
-      const D = g ? QC.gdone : QC.done;
+      const D = (g ? x.gdone : x.done).filter((k) => all.some(([, kk]) => kk === k));
       q('todo').innerHTML = all.filter(([, k]) => !D.includes(k)).map(([n, k]) => tag(k, n, null, g ? 0 : k + 1)).join('') || '<div class="qc-all">모두 했어요! 🎉</div>';
       q('done').innerHTML = D.map((k, i) => tag(k, label(k), i + 1)).join('');
-      q('todo').parentElement.classList.toggle('empty', D.length === all.length); // 모두 하면 노랑 칸도 차분하게
+      q('todo').parentElement.classList.toggle('empty', D.length === all.length); // 모두 하면 아직 칸도 차분하게
       q('c').innerHTML = `<b>${D.length}</b> / ${all.length}${g ? '모둠' : '명'} 했어요`;
       w.querySelectorAll('.qc-tag').forEach((b) => {
         b.onclick = () => {
-          const k = +b.dataset.k, cur = g ? QC.gdone : QC.done, was = cur.includes(k);
-          const nx = was ? cur.filter((x) => x !== k) : [...cur, k];
-          if (g) QC.gdone = nx; else QC.done = nx;
+          const y = cur(), k = +b.dataset.k, arr = y.mode === 'g' ? y.gdone : y.done, was = arr.includes(k);
+          const nx = was ? arr.filter((v) => v !== k) : [...arr, k];
+          if (y.mode === 'g') y.gdone = nx; else y.done = nx;
           if (!was) { fx('tick', 3); if (nx.length === all.length) { confetti(); fx('win'); } }
-          draw();
+          qcSave(); draw();
         };
       });
     };
-    q('rs').onclick = () => { QC.title = ''; QC.done = []; QC.gdone = []; t.value = ''; draw(); t.focus(); };
+    qcDraw.set(c.id, draw);
+    q('add').onclick = () => openOne(qcNew());
+    q('rs').onclick = () => { const x = cur(); x.title = ''; x.done = []; x.gdone = []; t.value = ''; qcSave(); draw(); t.focus(); };
+    q('fin').onclick = async () => {
+      const x = cur();
+      if (!(await confirmBox('이 체크를 끝낼까요?', `${x.title || '빠른 체크'} 창을 닫고 기록을 지워요.`, '완료', false))) return;
+      QCS = QCS.filter((y) => y.id !== c.id); qcSave(); closeWin(qcKey(c.id));
+    };
     draw();
-    if (!QC.title) setTimeout(() => t.focus(), 50);
-  });
+    if (!cur().title) setTimeout(() => t.focus(), 50);
+  }, () => { qcDraw.delete(c.id); }); // ✕는 이 화면에서만 잠깐 닫기 (기록은 남음, 빠른 체크 버튼으로 다시 열기)
 }
+/** 학생 명단이 바뀌면 열린 체크 창도 다시 그림 */
+export function redrawChecks() { qcDraw.forEach((f) => f()); }
 
 /* ---------- 경고 (예전 신호등) ---------- */
 // 5칸이 점점 커지는(크레센도) 모양. 누른 칸까지 불이 켜지고, 켜진 칸을 다시 누르면 꺼져요. 5번은 경보가 한 번 크게 울려요.

@@ -4,7 +4,7 @@ import { WEEKDAYS, sampleConfig, normalizeConfig, clone, ymd, semesterStart, get
 import { BELLS, ringBell, FX, setVolume, unlockAudio, warnAlarm } from './sound.js';
 import * as store from './store.js';
 import { getWB, fitWB, setWbFull, wbIsFull, setWbWidgets, setWbHead, onWbFull, isPhone, setWbSync, applyRemote, setTvRatio, myRatio, setWbBell, ringWbBell, setWbCheck } from './whiteboard.js';
-import { initWidgets, applyBg, applyTheme, openBg, openPick, openNoise, openLight, openTimer, applyRemoteTimer, openCheck } from './widgets.js';
+import { initWidgets, applyBg, applyTheme, openBg, openPick, openNoise, openLight, openTimer, applyRemoteTimer, openCheck, applyRemoteQc, redrawChecks } from './widgets.js';
 import { initSettings, openSettings } from './settings.js';
 import { openHistory } from './history.js';
 import { initClassroom, openStudents, openMessages, onSeats, onMsgs, unreadCount, syncNames } from './classroom.js';
@@ -576,6 +576,7 @@ function tick() {
 function applyAll() {
   setVolume(S.cfg.sound.volume);
   applyTheme(); applyBg(); drawBellSel(); drawWarn(); drawAcct(); drawBar();
+  redrawChecks(); // 명단이 바뀌면 빠른 체크 이름도
   S.phaseKey = ''; tick();
 }
 
@@ -590,7 +591,7 @@ function drawBar() {
   mb.querySelector('.badge').textContent = n; mb.querySelector('.badge').hidden = !n;
 }
 const actions = {
-  bg: openBg, pick: openPick, noise: openNoise, light: openLight, timer: openTimer,
+  bg: openBg, pick: openPick, noise: openNoise, light: openLight, timer: openTimer, qc: openCheck,
   tasks: () => { S.cfg.showTasks = !S.cfg.showTasks; if (S.cfg.showTasks) S.cfg.tasksClosed = false; saveCfg(); drawTasks(); drawBar(); if (S.cfg.showTasks && !tasksVisible()) toast('과제 현황은 수업 중과 모든 수업이 끝난 뒤에 보여요'); },
   students: openStudents, msg: openMessages,
   set: () => openSettings('table'),
@@ -668,6 +669,12 @@ function startLive() {
     if (S.day && !S.day.custom) S.day.table = clone(S.cfg.weekTables[now().getDay()] || []);
     applyAll(); drawTasks();
   }, () => {});
+  // 1-2) 빠른 체크: 다른 화면에서 추가·체크·완료한 것을 따라감 (내가 보낸 것은 건너뜀)
+  let qcFirst = true;
+  store.watchQc(uid, (d) => {
+    if (!qcFirst && d && d.dev === DEV) return;
+    qcFirst = false; applyRemoteQc((d && d.list) || []);
+  }, () => {});
   // 2) 집중 종 · 판서 켜기 · 타이머 · 큰 화면 비율
   let seen = {};
   store.watchLive(uid, (d) => {
@@ -728,6 +735,11 @@ export async function startBoard(user) {
   setWinStore((k) => S.cfg.wins[k], (k, v) => { S.cfg.wins[k] = v; if (!guest()) saveCfg(); });
   initWidgets({
     cfg: () => S.cfg, save: () => { if (!guest()) saveCfg(); }, soundOn, roster, warnCells, bindWarn, drawWarn,
+    // 빠른 체크 저장: 로그인하면 계정에(다른 화면과 연동), 게스트는 이 기기에만
+    qcSync: (list) => {
+      if (guest()) { try { localStorage.setItem('cb:qcGuest', JSON.stringify(list)); } catch (e) { /* 저장 막힘 */ } return; }
+      store.setQc(S.user.uid, { list, dev: DEV, at: Date.now() }).catch(() => toast('빠른 체크를 저장하지 못했어요. 인터넷 연결을 확인해 주세요'));
+    },
     timerSync: (t) => { if (!guest()) store.setLive(S.user.uid, { timer: { ...t, dev: DEV } }).catch(() => {}); },
     bgImage: () => S.bgImage,
     setBgImage: (d) => { S.bgImage = d; if (!guest()) store.saveBgImage(S.user.uid, d); },
@@ -782,5 +794,6 @@ export async function startBoard(user) {
   applyAll();
   setInterval(tick, 1000);
   if (user) startLive();
+  else { let l = []; try { l = JSON.parse(localStorage.getItem('cb:qcGuest')) || []; } catch (e) { /* 없음 */ } applyRemoteQc(l); }
   if (!user) toast('게스트 모드예요. 모든 기능을 써 볼 수 있지만 저장은 되지 않아요', 4000);
 }

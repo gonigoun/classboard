@@ -82,6 +82,9 @@ export const watchTeacherDay = (uid, date, cb, onErr) => B.watchDoc(`boards/${ui
 // live/now: 집중 종·판서 켜기·타이머·큰 화면 비율 / wb/*: 판서 선·글자
 export const watchLive = (uid, cb, onErr) => B.watchDoc(`boards/${uid}/live/now`, cb, onErr);
 export const setLive = (uid, patch) => B.set(`boards/${uid}/live/now`, patch, true);
+// 빠른 체크: 지금 띄워 둔 체크 목록 전체를 한 문서로 (완료·새로 시작 전까지 남음, 다른 화면과 연동)
+export const watchQc = (uid, cb, onErr) => B.watchDoc(`boards/${uid}/live/qc`, cb, onErr);
+export const setQc = (uid, data) => B.set(`boards/${uid}/live/qc`, data, false);
 export const watchWb = (uid, cb, onErr) => B.watchCol(`boards/${uid}/wb`, null, cb, onErr);
 export const putWb = (uid, item) => B.set(`boards/${uid}/wb/${item.id}`, item);
 export const delWb = (uid, id) => B.del(`boards/${uid}/wb/${id}`);
