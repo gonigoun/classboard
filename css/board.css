@@ -1111,3 +1111,11 @@ body.theme-sunset .wb-bell:active{box-shadow:0 2px 0 #B8485F}
 .qc-tag.tap{transform:scale(.94);opacity:.75}
 .qc-tag{transition:transform .1s,opacity .1s;user-select:none;-webkit-user-select:none}
 .qc-tags:empty::after{content:'';display:block;height:1.4em}
+/* 예외 칸은 아주 작게, 창을 키워도 그대로 */
+.qc-sec.ex{font-size:13px;padding:5px 10px 6px;margin-top:8px;border-radius:10px;border-width:1px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qc-sec.ex>b{font-size:12px;margin:0;flex:none}
+.qc-sec.ex>b small{font-size:11px}
+.qc-sec.ex .qc-tags{gap:4px;min-height:0;flex:1}
+.qc-sec.ex .qc-tag{font-size:13px;padding:2px 8px;border-radius:6px;border-width:1px}
+.qc-sec.ex .qc-tag span{font-size:10px}
+.qc-sec.ex .qc-tags:empty::after{content:'두 번 누르면 여기로';height:auto;color:#9AA3B2;font-size:11px}

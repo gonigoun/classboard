@@ -231,7 +231,7 @@ function openOne(c) {
      <div class="qc-cnt" data-r="c"></div>
      <div class="qc-sec todo"><b>아직</b><div class="qc-tags" data-r="todo"></div></div>
      <div class="qc-sec done"><b>했어요 <small>먼저 한 순서</small></b><div class="qc-tags" data-r="done"></div></div>
-     <div class="qc-sec ex"><b>예외 <small>결석·기타 사유 (인원 수에서 빠져요)</small></b><div class="qc-tags" data-r="ex"></div></div>
+     <div class="qc-sec ex"><b>예외 <small>결석·기타</small></b><div class="qc-tags" data-r="ex"></div></div>
      <div class="row"><button class="btn ghost" data-r="add">${ic('plus')}체크 하나 더</button><button class="btn ghost" data-r="rs">${ic('reset')}새로 시작</button><button class="btn qc-fin" data-r="fin">${ic('flag')}완료</button>
        <span class="note">한 번 누르면 했어요 · 두 번 누르면 예외 · 완료나 새로 시작 전까지 저장돼요</span></div>`, (w) => {
     w.classList.add('qc');
