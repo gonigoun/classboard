@@ -1119,3 +1119,7 @@ body.theme-sunset .wb-bell:active{box-shadow:0 2px 0 #B8485F}
 .qc-sec.ex .qc-tag{font-size:13px;padding:2px 8px;border-radius:6px;border-width:1px}
 .qc-sec.ex .qc-tag span{font-size:10px}
 .qc-sec.ex .qc-tags:empty::after{content:'두 번 누르면 여기로';height:auto;color:#9AA3B2;font-size:11px}
+/* 빠른 체크: 모두 했어요 · 저장 버튼 */
+.win.qc .qc-all-b{background:var(--qt);color:var(--qtf);border:0;box-shadow:0 2px 0 color-mix(in srgb,var(--qt) 70%,#000)}
+.win.qc .qc-all-b:disabled{opacity:.45;box-shadow:none;cursor:default}
+.win.qc .qc-save.on{background:#E3F6EC;color:#1E7A4C;border-color:#9AD9B4}
