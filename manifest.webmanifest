@@ -1,7 +1,7 @@
 {
   "name": "고운샘터 · 우리 반 교실 보드",
   "short_name": "고운샘터",
-  "description": "시간표 · 판서 · 과제 한눈에",
+  "description": "우리 반 교실 보드",
   "start_url": "./",
   "scope": "./",
   "display": "browser",
